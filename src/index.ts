@@ -1,4 +1,4 @@
-import { OldHangulInputOptions, OldHangulInputInstance } from './types';
+import { OldHangulInputOptions, OldHangulInputInstance } from './types/index.js';
 import { InputHandler } from './core/InputHandler';
 import { Modal } from './ui/Modal';
 import { Popup } from './ui/Popup';
@@ -16,13 +16,7 @@ export class OldHangulInput implements OldHangulInputInstance {
   constructor(options: OldHangulInputOptions) {
     this.options = options;
 
-    // target이 없어도 InputHandler를 생성 (모달 내부 입력창 사용 시)
-    if (options.target) {
-      this.inputHandler = new InputHandler(options);
-    } else {
-      // target이 없으면 임시로 생성 (Modal.open()에서 재생성됨)
-      this.inputHandler = new InputHandler({ ...options, target: document.body });
-    }
+    this.inputHandler = new InputHandler(options);
 
     // 모드에 따라 UI 초기화
     if (options.mode === 'modal') {
@@ -82,6 +76,7 @@ export class OldHangulInput implements OldHangulInputInstance {
     if (this.inlinePanel) {
       this.inlinePanel.destroy();
     }
+    this.inputHandler.destroy();
   }
 }
 
@@ -89,5 +84,7 @@ export class OldHangulInput implements OldHangulInputInstance {
 export default OldHangulInput;
 
 // 타입 export
-export * from './types';
-export * from './data/oldHangulData';
+export * from './types/index.js';
+export * from './data/oldHangulData.js';
+
+export { composeHangul } from './utils/hangulComposer.js';

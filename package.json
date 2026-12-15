@@ -2,22 +2,23 @@
   "name": "old-hangul-input",
   "version": "0.1.2",
   "description": "옛 한글 입력기 라이브러리 - 모달, 새창, 인라인에서 옛한글 입력 지원",
-  "main": "dist/index.js",
+  "main": "dist/index.cjs",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
   "type": "module",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",
-      "require": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.cjs"
     }
   },
   "scripts": {
     "build": "rollup -c",
     "dev": "rollup -c -w",
     "serve": "npx http-server . -a localhost -p 3030 -o examples/index.html",
-    "test": "jest"
+    "test": "npm run build && node --test",
+    "test:browser": "npm run build && node scripts/browser-smoke.mjs"
   },
   "keywords": [
     "hangul",
@@ -34,13 +35,12 @@
     "@rollup/plugin-node-resolve": "^15.2.3",
     "@rollup/plugin-typescript": "^11.1.5",
     "@types/node": "^20.10.6",
+    "playwright-core": "^1.66.0",
     "rollup": "^4.6.1",
     "tslib": "^2.6.2",
     "typescript": "^5.3.3"
   },
-  "peerDependencies": {},
   "files": [
     "dist"
   ]
 }
-

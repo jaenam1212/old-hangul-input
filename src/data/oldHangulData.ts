@@ -1,25 +1,11 @@
+const jamoRange = (start: number, end: number): string[] =>
+  Array.from({ length: end - start + 1 }, (_, i) => String.fromCharCode(start + i));
+
 // 초성 (자음) - 현대 한글 + 옛한글 조합형 자모
 export const INITIALS = [
   // 현대 한글 초성
   'ㄱ',
   'ㄲ',
-  'ㄴ',
-  'ㄷ',
-  'ㄸ',
-  'ㄹ',
-  'ㅁ',
-  'ㅂ',
-  'ㅃ',
-  'ㅅ',
-  'ㅆ',
-  'ㅇ',
-  'ㅈ',
-  'ㅉ',
-  'ㅊ',
-  'ㅋ',
-  'ㅌ',
-  'ㅍ',
-  'ㅎ',
   'ㄴ',
   'ㄷ',
   'ㄸ',
@@ -137,6 +123,7 @@ export const INITIALS = [
   'ᅜ',
   'ᅝ',
   'ᅞ',
+  ...jamoRange(0xa960, 0xa97c),
 ];
 
 // 중성 (모음) - 현대 한글 + 옛한글 조합형 자모
@@ -238,6 +225,7 @@ export const MEDIALS = [
   'ᆥ',
   'ᆦ',
   'ᆧ',
+  ...jamoRange(0xd7b0, 0xd7c6),
 ];
 
 // 종성 (받침) - 현대 한글 + 옛한글 조합형 자모
@@ -359,6 +347,7 @@ export const FINALS = [
   'ᇽ',
   'ᇾ',
   'ᇿ',
+  ...jamoRange(0xd7cb, 0xd7fb),
 ];
 
 // 옛한글 단어 예시
