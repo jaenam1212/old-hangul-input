@@ -6,6 +6,10 @@ export class Modal {
   private overlay: HTMLElement | null = null;
   private panel: InputPanel | null = null;
   private inputHandler: InputHandler;
+  private internalHandler?: InputHandler;
+  private escapeHandler?: (event: KeyboardEvent) => void;
+  private syncTarget?: HTMLElement;
+  private copyFeedback?: ReturnType<typeof setTimeout>;
   private options: OldHangulInputOptions;
   private modalInput: HTMLInputElement | null = null;
 
@@ -26,12 +30,16 @@ export class Modal {
 
     // 패널 생성
     const panelContainer = document.createElement('div');
+    panelContainer.setAttribute('role', 'dialog');
+    panelContainer.setAttribute('aria-label', '옛한글 입력기');
     panelContainer.className = 'old-hangul-modal-panel';
 
     // 닫기 버튼
     const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.className = 'old-hangul-modal-close';
     closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', '닫기');
     closeBtn.addEventListener('click', () => this.close());
 
     // 닫기 버튼 위치 설정
@@ -105,14 +113,9 @@ export class Modal {
     }
 
     const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
     copyBtn.className = 'old-hangul-modal-copy-btn';
     copyBtn.textContent = '복사';
-    copyBtn.addEventListener('click', () => {
-      if (this.modalInput && this.modalInput.value) {
-        this.copyToClipboard(this.modalInput.value);
-      }
-    });
-
     inputWrapper.appendChild(this.modalInput);
     inputWrapper.appendChild(copyBtn);
     inputSection.appendChild(inputWrapper);
@@ -128,7 +131,7 @@ export class Modal {
     // target이 없거나 document.body인 경우 모달 내부 입력창을 target으로 사용하기 위해 InputHandler 재생성
     let modalInputHandler = this.inputHandler;
     if (useModalInput) {
-      modalInputHandler = new InputHandler({
+      this.internalHandler = modalInputHandler = new InputHandler({
         ...this.options,
         target: actualTarget,
         onInsert: (text: string) => {
@@ -140,35 +143,23 @@ export class Modal {
       });
     }
 
-    // 입력 동기화를 위한 수정된 옵션
-    const syncOptions = {
-      mode: this.options.mode || 'modal',
-      target: actualTarget,
-      onInsert: (text: string) => {
-        // target이 외부인 경우에만 모달 입력창에 반영
-        if (!useModalInput) {
-          this.updateModalInput();
-        }
-        // 원래 콜백 호출
-        if (this.options.onInsert) {
-          this.options.onInsert(text);
-        }
-      },
-      onCopy: this.options.onCopy,
-    };
-
-    // target이 외부인 경우에만 입력창 변경 감지 (polling으로 동기화)
-    let syncInterval: NodeJS.Timeout | null = null;
-    if (!useModalInput) {
-      syncInterval = setInterval(() => {
-        this.updateModalInput();
-      }, 100);
-
-      // 모달이 닫힐 때 interval 정리를 위해 저장
-      (this as any).syncInterval = syncInterval;
+    if (!useModalInput && actualTarget) {
+      this.syncTarget = typeof actualTarget === 'string'
+        ? document.querySelector<HTMLElement>(actualTarget) ?? undefined : actualTarget;
+      this.syncTarget?.addEventListener('input', this.updateModalInput);
+      this.updateModalInput();
     }
 
-    this.panel = new InputPanel(panelContent, modalInputHandler, syncOptions);
+    copyBtn.addEventListener('click', async () => {
+      const text = this.modalInput?.value;
+      if (!text || !(await modalInputHandler.copyToClipboard(text)) || !copyBtn.isConnected) return;
+      this.options.onCopy?.(text);
+      copyBtn.textContent = '복사됨';
+      clearTimeout(this.copyFeedback);
+      this.copyFeedback = setTimeout(() => { copyBtn.textContent = '복사'; }, 1000);
+    });
+
+    this.panel = new InputPanel(panelContent, modalInputHandler, this.options);
 
     this.overlay.appendChild(panelContainer);
     document.body.appendChild(this.overlay);
@@ -181,13 +172,10 @@ export class Modal {
     });
 
     // ESC 키로 닫기
-    const escHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        this.close();
-        document.removeEventListener('keydown', escHandler);
-      }
+    this.escapeHandler = (event) => {
+      if (event.key === 'Escape') this.close();
     };
-    document.addEventListener('keydown', escHandler);
+    document.addEventListener('keydown', this.escapeHandler);
 
     // 스타일 적용
     this.applyModalStyles(modalOptions);
@@ -225,10 +213,14 @@ export class Modal {
   }
 
   close(): void {
-    if ((this as any).syncInterval) {
-      clearInterval((this as any).syncInterval);
-      (this as any).syncInterval = null;
-    }
+    this.syncTarget?.removeEventListener('input', this.updateModalInput);
+    this.syncTarget = undefined;
+    clearTimeout(this.copyFeedback);
+    if (this.escapeHandler) document.removeEventListener('keydown', this.escapeHandler);
+    this.escapeHandler = undefined;
+    this.panel?.destroy();
+    this.internalHandler?.destroy();
+    this.internalHandler = undefined;
     if (this.overlay) {
       document.body.removeChild(this.overlay);
       this.overlay = null;
@@ -237,76 +229,12 @@ export class Modal {
     }
   }
 
-  private copyToClipboard(text: string): void {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard
-        .writeText(text)
-        .then(() => {
-          // 복사 성공 피드백
-          if (this.modalInput) {
-            const originalPlaceholder = this.modalInput.placeholder;
-            this.modalInput.placeholder = '복사되었습니다!';
-            setTimeout(() => {
-              if (this.modalInput) {
-                this.modalInput.placeholder = originalPlaceholder;
-              }
-            }, 1000);
-          }
-        })
-        .catch((err) => {
-          console.error('Failed to copy:', err);
-          this.fallbackCopy(text);
-        });
-    } else {
-      this.fallbackCopy(text);
-    }
-  }
-
-  private fallbackCopy(text: string): void {
-    const textArea = document.createElement('textarea');
-    textArea.value = text;
-    textArea.style.position = 'fixed';
-    textArea.style.opacity = '0';
-    document.body.appendChild(textArea);
-    textArea.select();
-
-    try {
-      document.execCommand('copy');
-      if (this.modalInput) {
-        const originalPlaceholder = this.modalInput.placeholder;
-        this.modalInput.placeholder = '복사되었습니다!';
-        setTimeout(() => {
-          if (this.modalInput) {
-            this.modalInput.placeholder = originalPlaceholder;
-          }
-        }, 1000);
-      }
-    } catch (err) {
-      console.error('Fallback copy failed:', err);
-    }
-
-    document.body.removeChild(textArea);
-  }
-
-  private updateModalInput(): void {
-    if (!this.modalInput) return;
-
-    // target에 입력된 최신 값 가져오기
-    let targetValue = '';
-    if (typeof this.options.target === 'string') {
-      const targetEl = document.querySelector(this.options.target) as HTMLInputElement | HTMLTextAreaElement;
-      if (targetEl) {
-        targetValue = targetEl.value;
-      }
-    } else {
-      const targetEl = this.options.target as HTMLInputElement | HTMLTextAreaElement;
-      if (targetEl && 'value' in targetEl) {
-        targetValue = targetEl.value;
-      }
-    }
-
-    this.modalInput.value = targetValue;
-  }
+  private updateModalInput = (): void => {
+    if (!this.modalInput || !this.syncTarget) return;
+    const target = this.syncTarget;
+    this.modalInput.value = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+      ? target.value : target.textContent ?? '';
+  };
 
   private applyModalStyles(modalOptions: any = {}): void {
     // 기존 스타일이 있으면 제거

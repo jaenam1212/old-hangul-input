@@ -16,7 +16,7 @@ npm run build
 
 이 명령어를 실행하면 `dist/` 폴더에 빌드된 파일들이 생성됩니다:
 
-- `dist/index.js` - CommonJS 버전
+- `dist/index.cjs` - CommonJS 버전
 - `dist/index.esm.js` - ES Module 버전
 - `dist/index.d.ts` - TypeScript 타입 정의
 

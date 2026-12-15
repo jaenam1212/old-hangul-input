@@ -1,7 +1,7 @@
 import { oldHangulData } from "../data/oldHangulData";
 import { IInputHandler } from "../core/InputHandler";
 import { OldHangulInputOptions } from "../types";
-import { CompositionManager } from "../core/CompositionState";
+import { CompositionManager, KeyRole } from "../core/CompositionState";
 
 export class InputPanel {
   private container: HTMLElement;
@@ -21,9 +21,11 @@ export class InputPanel {
     this.render();
   }
 
+  private get doc(): Document { return this.container.ownerDocument; }
+
   private render(): void {
     this.container.innerHTML = "";
-    this.container.className = "old-hangul-input-panel";
+    this.container.classList.add("old-hangul-input-panel");
 
     // 초성 섹션
     const initialsSection = this.createSection(
@@ -60,80 +62,42 @@ export class InputPanel {
   private createSection(
     title: string,
     items: string[],
-    type?: "initial" | "medial" | "final"
+    type?: KeyRole
   ): HTMLElement {
-    const section = document.createElement("div");
+    const section = this.doc.createElement("div");
     section.className = "old-hangul-section";
 
-    const titleEl = document.createElement("h3");
+    const titleEl = this.doc.createElement("h3");
     titleEl.className = "old-hangul-section-title";
     titleEl.textContent = title;
     section.appendChild(titleEl);
 
-    const grid = document.createElement("div");
+    const grid = this.doc.createElement("div");
     grid.className = "old-hangul-grid";
 
     items.forEach((item) => {
-      const button = document.createElement("button");
+      const button = this.doc.createElement("button");
       button.className = "old-hangul-item";
       button.textContent = item;
       button.setAttribute("data-text", item);
 
-      // 클릭 시 입력 (포커스 유지를 위해 mousedown 사용)
-      button.addEventListener("mousedown", (e) => {
-        e.preventDefault(); // 포커스가 버튼으로 이동하지 않도록
-        // 약간의 지연을 두고 입력 (포커스 복원 시간 확보)
-        setTimeout(() => {
-          let text = item;
-          let shouldReplace = false;
-          let replaceCharCount = 0;
-          const state = this.compositionManager.getState();
-
-          // 초성/중성/종성 조합 처리
-          if (type === "initial") {
-            // 이미 조합 중이면 완성하고 새로 시작
-            if (state.initial || state.medial || state.final) {
-              shouldReplace = true;
-              // 이전에 삽입된 텍스트의 길이만큼 삭제
-              replaceCharCount = this.inputHandler.getLastInsertedLength() || 1;
-            }
-            text = this.compositionManager.addInitial(item);
-          } else if (type === "medial") {
-            // 초성이 있으면 조합 (기존 초성 삭제 후 초성+중성 조합)
-            if (state.initial) {
-              shouldReplace = true;
-              // 이전에 삽입된 초성의 길이만큼 삭제 (일반적으로 1글자)
-              replaceCharCount = this.inputHandler.getLastInsertedLength() || 1;
-              text = this.compositionManager.addMedial(item);
-            } else {
-              // 초성이 없으면 중성만 입력
-              text = item;
-            }
-          } else if (type === "final") {
-            // 초성+중성이 있으면 조합 (기존 초성+중성 삭제 후 초성+중성+종성 조합)
-            if (state.initial && state.medial) {
-              shouldReplace = true;
-              // 이전에 삽입된 초성+중성 조합 글자의 길이만큼 삭제
-              // 조합형 자모일 수도 있고 완성형 글자일 수도 있으므로 실제 삽입된 길이 사용
-              replaceCharCount = this.inputHandler.getLastInsertedLength() || 1;
-              text = this.compositionManager.addFinal(item);
-            } else {
-              // 초성+중성이 없으면 종성만 입력
-              text = item;
-            }
-          }
-
-          this.inputHandler.insertText(text, shouldReplace, replaceCharCount);
-        }, 0);
+      button.type = "button";
+      // Keep the text selection for a mouse click; click also supports touch and Enter/Space.
+      button.addEventListener("mousedown", (event) => {
+        if (event.button === 0) event.preventDefault();
+      });
+      button.addEventListener("click", () => {
+        if (!this.inputHandler.canContinueComposition()) this.compositionManager.reset();
+        const { text, replace } = this.compositionManager.press(item, type);
+        this.inputHandler.insertText(text, replace);
       });
 
       // 우클릭 시 복사
       button.addEventListener("contextmenu", (e) => {
         e.preventDefault();
-        this.inputHandler.copyToClipboard(item);
-        if (this.onCopy) {
-          this.onCopy(item);
-        }
+        void this.inputHandler.copyToClipboard(item).then((copied) => {
+          if (copied) this.onCopy?.(item);
+        });
       });
 
       grid.appendChild(button);
@@ -144,11 +108,11 @@ export class InputPanel {
   }
 
   private applyStyles(): void {
-    if (document.getElementById("old-hangul-input-styles")) {
+    if (this.doc.getElementById("old-hangul-input-styles")) {
       return;
     }
 
-    const style = document.createElement("style");
+    const style = this.doc.createElement("style");
     style.id = "old-hangul-input-styles";
     style.textContent = `
       .old-hangul-input-panel {
@@ -214,7 +178,7 @@ export class InputPanel {
       }
     `;
 
-    document.head.appendChild(style);
+    this.doc.head.appendChild(style);
   }
 
   destroy(): void {

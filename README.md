@@ -6,7 +6,7 @@
 
 - 모달, 새창, 인라인에서 옛한글 입력 지원
 - 초성+중성+종성 조합 기능
-- 현대 한글 및 옛한글 조합형 자모 지원
+- 현대 한글 완성형과 옛한글 조합형 지원 (한글 자모 확장-A/B 포함)
 - 자음, 모음, 단어 클릭 시 자동 입력
 - 복사/붙여넣기 지원
 
@@ -93,8 +93,8 @@ import { useEffect, useRef, useState } from 'react';
 import { OldHangulInput } from 'old-hangul-input';
 
 export default function Home() {
-  const inputRef = useRef < HTMLInputElement > null;
-  const keyboardRef = (useRef < OldHangulInput) | (null > null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const keyboardRef = useRef<OldHangulInput | null>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -142,7 +142,7 @@ import { useEffect, useRef } from 'react';
 import { OldHangulInput } from 'old-hangul-input';
 
 export default function Home() {
-  const keyboardRef = (useRef < OldHangulInput) | (null > null);
+  const keyboardRef = useRef<OldHangulInput | null>(null);
 
   useEffect(() => {
     // target을 지정하지 않으면 모달 내부 입력창에 직접 입력됨
@@ -177,7 +177,7 @@ import { useEffect, useRef } from 'react';
 import { OldHangulInput } from 'old-hangul-input';
 
 export default function Home() {
-  const keyboardRef = (useRef < OldHangulInput) | (null > null);
+  const keyboardRef = useRef<OldHangulInput | null>(null);
 
   useEffect(() => {
     keyboardRef.current = new OldHangulInput({
@@ -337,9 +337,18 @@ font-family: 'Pretendard', 'YetHangul', '맑은고딕', '나눔고딕', '돋움'
 
 ## 조합 방식
 
-1. **초성 클릭**: 초성만 입력됩니다
-2. **중성 클릭**: 초성이 이미 있으면 초성을 삭제하고 초성+중성 조합 글자를 삽입합니다
-3. **종성 클릭**: 초성+중성이 이미 있으면 초성+중성을 삭제하고 초성+중성+종성 조합 글자를 삽입합니다
+1. 초성 → 중성 → 종성 순으로 누르면 한 음절을 조합합니다.
+2. 현대 한글은 `한`처럼 완성형으로, 아래아나 확장 자모가 들어간 옛한글은 `ᄒᆞᆫ`처럼 조합형으로 입력합니다.
+3. 새 초성, 단어 선택, 커서 이동 후에는 이전 음절을 덮어쓰지 않습니다. 버튼은 마우스, 터치 또는 Enter/Space로 누를 수 있습니다.
+
+입력기 UI 없이 조합 함수만 사용할 수도 있습니다. 브라우저 DOM은 필요하지 않습니다.
+
+```ts
+import { composeHangul } from 'old-hangul-input';
+
+composeHangul('ㅎ', 'ㅏ', 'ㄴ'); // '한'
+composeHangul('ㅎ', 'ㆍ', 'ㄴ'); // 'ᄒᆞᆫ'
+```
 
 ## 개발
 
@@ -349,6 +358,13 @@ npm install
 
 # 빌드
 npm run build
+
+# 테스트
+npm test
+
+# Chromium 브라우저 테스트 (최초 1회 브라우저 설치)
+npx playwright-core install chromium --only-shell
+npm run test:browser
 
 # 개발 모드 (파일 변경 감지)
 npm run dev
